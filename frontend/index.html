@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CI Flaky Test Analysis & Pipeline Stability Dashboard</title>
+    <!-- Modern Dark Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='%2306b6d4'/></svg>">
+    <link rel="stylesheet" href="/static/styles.css">
+    <!-- Chart.js CDN with fallback handling -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body class="dark-theme">
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="brand-badge">
+                    <span class="brand-dot"></span>
+                    <span class="brand-title">DevOps FlakyLab</span>
+                </div>
+                <div class="brand-subtitle">Empirical CI Stability Engine</div>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Main Navigation">
+                <div class="nav-section-label">OVERVIEW</div>
+                <button class="nav-item active" data-view="dashboard" aria-current="page">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                    <span>Dashboard</span>
+                </button>
+
+                <div class="nav-section-label">EMPIRICAL ANALYSIS</div>
+                <button class="nav-item" data-view="flaky-tests">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+                    <span>Flaky Tests</span>
+                    <span class="nav-count-badge" id="navFlakyCount">0</span>
+                </button>
+                <button class="nav-item" data-view="root-causes">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    <span>Root Causes</span>
+                </button>
+                <button class="nav-item" data-view="stability">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                    <span>Pipeline Stability</span>
+                </button>
+                <button class="nav-item" data-view="repositories">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                    <span>Repositories & Platforms</span>
+                </button>
+                <button class="nav-item" data-view="recommendations">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                    <span>Recommendations</span>
+                </button>
+
+                <div class="nav-section-label">DATA & REPORTS</div>
+                <button class="nav-item" data-view="datasets">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+                    <span>Datasets & Upload</span>
+                </button>
+                <button class="nav-item" data-view="reports">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    <span>Reports & Export</span>
+                </button>
+                <button class="nav-item" data-view="about">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <span>About Research</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="dataset-quick-status">
+                    <span class="status-indicator-dot"></span>
+                    <span id="quickDatasetLabel">Loading dataset...</span>
+                </div>
+                <div class="version-label">Academic Prototype v1.0.0</div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content" id="mainContent">
+            <!-- Top App Header -->
+            <header class="top-header">
+                <div class="header-left">
+                    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle Sidebar">
+                        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                    </button>
+                    <div>
+                        <h1 class="header-title" id="pageHeaderTitle">CI Pipeline Stability & Flaky Test Dashboard</h1>
+                        <p class="header-desc">Empirical Investigation of Non-Deterministic Test Failures across CI Pipelines</p>
+                    </div>
+                </div>
+
+                <div class="header-right">
+                    <!-- Dataset Selection Dropdown -->
+                    <div class="dataset-switcher">
+                        <label for="datasetSelect" class="sr-only">Active Dataset</label>
+                        <select id="datasetSelect" class="styled-select" title="Switch Dataset">
+                            <option value="">Loading datasets...</option>
+                        </select>
+                    </div>
+
+                    <!-- Visual Academic Data Source Badge -->
+                    <div class="source-badge" id="sourceBadge">
+                        <span class="badge-icon">●</span>
+                        <span class="badge-text" id="sourceBadgeText">DATA SOURCE: DEMO DATASET</span>
+                    </div>
+
+                    <!-- Reload Demo Data Button -->
+                    <button class="btn btn-secondary btn-sm" id="btnReloadDemo" title="Reset to standard benchmark demo dataset">
+                        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>
+                        <span>Reset Demo</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Alerts Container -->
+            <div id="alertsContainer" class="alerts-container" aria-live="polite"></div>
+
+            <!-- VIEW 1: DASHBOARD -->
+            <section class="view-panel active" id="view-dashboard">
+                <!-- Academic Disclaimer Banner -->
+                <div class="academic-banner" id="academicBanner">
+                    <div class="banner-icon">ℹ️</div>
+                    <div class="banner-body">
+                        <strong>Academic Benchmark Dataset Active</strong>: The currently displayed metrics reflect a synthetic pilot benchmark dataset modeled for empirical software testing evaluation (GitHub Actions + GitLab CI). Real uploaded logs are isolated with a distinct badge.
+                    </div>
+                </div>
+
+                <!-- KPI Metric Cards Grid -->
+                <div class="kpi-grid">
+                    <div class="kpi-card" tabindex="0">
+                        <div class="kpi-icon-wrap icon-purple">
+                            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                        </div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Repositories</span>
+                            <span class="kpi-value" id="kpiRepositories">0</span>
+                            <span class="kpi-subtext" id="kpiPlatformsSub">GitHub Actions + GitLab CI</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card" tabindex="0">
+                        <div class="kpi-icon-wrap icon-blue">
+                            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                        </div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Total CI Runs</span>
+                            <span class="kpi-value" id="kpiCiRuns">0</span>
+                            <span class="kpi-subtext" id="kpiExecutionsSub">0 test executions</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card highlight-card" tabindex="0">
+                        <div class="kpi-icon-wrap icon-amber">
+                            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                        </div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Flaky Tests</span>
+                            <span class="kpi-value" id="kpiFlakyTests">0</span>
+                            <span class="kpi-subtext" id="kpiFlakySub">Non-deterministic failures</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card" tabindex="0">
+                        <div class="kpi-icon-wrap icon-rose">
+                            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                        </div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Flaky Failure Rate</span>
+                            <span class="kpi-value" id="kpiFlakyRate">0.0%</span>
+                            <span class="kpi-subtext">of all failed build runs</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card" tabindex="0">
+                        <div class="kpi-icon-wrap icon-green">
+                            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                        </div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Build Success Rate</span>
+                            <span class="kpi-value" id="kpiSuccessRate">0.0%</span>
+                            <span class="kpi-subtext" id="kpiFailedRunsSub">0 failed runs</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card" tabindex="0">
+                        <div class="kpi-icon-wrap icon-cyan">
+                            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        </div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Estimated MTTR</span>
+                            <span class="kpi-value" id="kpiMttr">--</span>
+                            <span class="kpi-subtext">Mean time to recovery</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row 1 -->
+                <div class="dashboard-grid-2">
+                    <div class="card chart-card">
+                        <div class="card-header">
+                            <div>
+                                <h3 class="card-title">CI Pipeline Stability Trajectory</h3>
+                                <p class="card-desc">Chronological build success rate vs flaky-impacted runs</p>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-wrapper">
+                                <canvas id="chartPipelineStability"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <div class="card-header">
+                            <div>
+                                <h3 class="card-title">Probable Root Cause Distribution</h3>
+                                <p class="card-desc">Empirical heuristic pattern classification</p>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-wrapper">
+                                <canvas id="chartRootCauseDonut"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top Flaky Tests and Recent Failures Row -->
+                <div class="dashboard-grid-2">
+                    <div class="card">
+                        <div class="card-header flex-between">
+                            <div>
+                                <h3 class="card-title">Top Non-Deterministic Tests</h3>
+                                <p class="card-desc">Ranked by flakiness score & transition density</p>
+                            </div>
+                            <button class="btn btn-outline btn-sm" onclick="App.navigateTo('flaky-tests')">View All</button>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="data-table" id="topFlakyTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Test Identifier</th>
+                                            <th>Repository</th>
+                                            <th>Flakiness</th>
+                                            <th>Probable Cause</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="topFlakyTbody">
+                                        <tr><td colspan="5" class="text-center text-muted">Loading tests...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header flex-between">
+                            <div>
+                                <h3 class="card-title">Recent CI Execution Failures</h3>
+                                <p class="card-desc">Latest build run exceptions and error messages</p>
+                            </div>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="recent-failures-list" id="recentFailuresList">
+                                <div class="p-3 text-muted text-center">Loading recent failures...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 2: FLAKY TESTS -->
+            <section class="view-panel" id="view-flaky-tests">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Identified Non-Deterministic (Flaky) Tests</h2>
+                            <p class="card-desc">Comprehensive test execution sequence analysis distinguishing flaky tests from deterministic regressions</p>
+                        </div>
+                        <div class="table-controls">
+                            <input type="text" id="flakySearchInput" class="styled-input" placeholder="Search test name or repository..." />
+                            <select id="flakyRepoFilter" class="styled-select">
+                                <option value="">All Repositories</option>
+                            </select>
+                            <select id="flakyPlatformFilter" class="styled-select">
+                                <option value="">All Platforms</option>
+                                <option value="github_actions">GitHub Actions</option>
+                                <option value="gitlab_ci">GitLab CI</option>
+                            </select>
+                            <select id="flakyCauseFilter" class="styled-select">
+                                <option value="">All Root Causes</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="data-table" id="fullFlakyTable">
+                                <thead>
+                                    <tr>
+                                        <th class="sortable" data-sort="test_name">Test Name</th>
+                                        <th class="sortable" data-sort="repository">Repository</th>
+                                        <th>Platform</th>
+                                        <th class="sortable" data-sort="total_executions">Runs</th>
+                                        <th>Pass / Fail</th>
+                                        <th class="sortable" data-sort="transitions">Flips</th>
+                                        <th class="sortable" data-sort="flakiness_score">Flakiness</th>
+                                        <th>Probable Root Cause</th>
+                                        <th>Confidence</th>
+                                        <th>Detail</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fullFlakyTbody">
+                                    <tr><td colspan="10" class="text-center text-muted">Loading flaky tests...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 3: ROOT CAUSES -->
+            <section class="view-panel" id="view-root-causes">
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Root Cause Categorization & Heuristic Evidence</h2>
+                            <p class="card-desc">Rule-based pattern classification across 8 empirical categories (Transparent Heuristics &bull; No False Certainty)</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="dashboard-grid-2">
+                            <div class="chart-wrapper">
+                                <canvas id="chartRootCauseBar"></canvas>
+                            </div>
+                            <div class="root-cause-explanation">
+                                <h4 class="mb-2">Classification Methodology</h4>
+                                <p class="text-muted text-sm mb-3">
+                                    Failure stack traces and error logs are parsed using regex heuristics matching known non-deterministic defect signatures. Categories are assigned with confidence scoring based on pattern multiplicity.
+                                </p>
+                                <div class="unknown-stat-box" id="unknownStatBox">
+                                    <div class="stat-number" id="unknownPercent">0.0%</div>
+                                    <div class="stat-desc">
+                                        <strong>Unknown / Unclassified Failures</strong>: Indicates error traces without standard pattern signatures. Explicitly retained to maintain empirical research integrity without fabricating causes.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="root-cause-cards-grid" id="rootCauseCardsGrid">
+                    <!-- Dynamic root cause cards -->
+                </div>
+            </section>
+
+            <!-- VIEW 4: PIPELINE STABILITY -->
+            <section class="view-panel" id="view-stability">
+                <div class="kpi-grid mb-4">
+                    <div class="kpi-card">
+                        <div class="kpi-content">
+                            <span class="kpi-label">Build Success Rate</span>
+                            <span class="kpi-value" id="stabSuccessRate">0.0%</span>
+                            <span class="kpi-subtext">Overall pipeline health</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-content">
+                            <span class="kpi-label">Build Failure Rate</span>
+                            <span class="kpi-value" id="stabFailureRate">0.0%</span>
+                            <span class="kpi-subtext">Total broken runs</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-content">
+                            <span class="kpi-label">Flaky-Induced Failures</span>
+                            <span class="kpi-value" id="stabFlakyFailureRate">0.0%</span>
+                            <span class="kpi-subtext">Failures from flaky tests</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-content">
+                            <span class="kpi-label">Mean Time to Recovery (MTTR)</span>
+                            <span class="kpi-value" id="stabMttr">--</span>
+                            <span class="kpi-subtext">Failure to subsequent pass</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-content">
+                            <span class="kpi-label">Deployment Frequency</span>
+                            <span class="kpi-value text-sm" id="stabDeployFreq">--</span>
+                            <span class="kpi-subtext">Main branch successful releases</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <div>
+                            <h3 class="card-title">Pipeline Run Volume & Recovery Trajectory</h3>
+                            <p class="card-desc">Daily run volume (Passed, Failed, and Flaky-Impacted)</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-wrapper">
+                            <canvas id="chartStabilityTimeline"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Platform Comparison (GitHub Actions vs GitLab CI) -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h3 class="card-title">Factual CI Platform Comparison</h3>
+                            <p class="card-desc">Measurable differences between GitHub Actions and GitLab CI (No subjective bias)</p>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="data-table" id="platformComparisonTable">
+                                <thead>
+                                    <tr>
+                                        <th>CI Platform</th>
+                                        <th>Repositories</th>
+                                        <th>CI Runs</th>
+                                        <th>Success Rate</th>
+                                        <th>Failure Rate</th>
+                                        <th>Flaky Tests</th>
+                                        <th>Flakiness Rate</th>
+                                        <th>Average MTTR</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="platformComparisonTbody">
+                                    <tr><td colspan="8" class="text-center text-muted">Loading platform metrics...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 5: REPOSITORIES & PLATFORMS -->
+            <section class="view-panel" id="view-repositories">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Cross-Repository Empirical Comparison</h2>
+                            <p class="card-desc">Factual metrics across analyzed projects without subjective "best/worst" ranking</p>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="data-table" id="repoComparisonTable">
+                                <thead>
+                                    <tr>
+                                        <th class="sortable" data-sort="repository">Repository</th>
+                                        <th>Platform</th>
+                                        <th class="sortable" data-sort="ci_runs">CI Runs</th>
+                                        <th class="sortable" data-sort="total_tests">Unique Tests</th>
+                                        <th class="sortable" data-sort="success_rate">Success Rate</th>
+                                        <th class="sortable" data-sort="failure_rate">Failure Rate</th>
+                                        <th class="sortable" data-sort="flaky_tests_count">Flaky Tests</th>
+                                        <th class="sortable" data-sort="flakiness_rate">Flakiness Rate</th>
+                                        <th>Estimated MTTR</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="repoComparisonTbody">
+                                    <tr><td colspan="9" class="text-center text-muted">Loading repository metrics...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 6: RECOMMENDATIONS -->
+            <section class="view-panel" id="view-recommendations">
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Evidence-Based Mitigation Guidance</h2>
+                            <p class="card-desc">Directly linked to observed failure traces and defect frequencies (No generic advice)</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="recommendations-container" id="recommendationsContainer">
+                    <div class="text-center text-muted p-4">Loading recommendations...</div>
+                </div>
+            </section>
+
+            <!-- VIEW 7: DATASETS & UPLOAD -->
+            <section class="view-panel" id="view-datasets">
+                <div class="dashboard-grid-2">
+                    <!-- Upload Dropzone Card -->
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3 class="card-title">Upload CI Logs or Dataset</h3>
+                                <p class="card-desc">Accepts CSV, JSON, TXT, or raw GitHub Actions / GitLab CI runner logs</p>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <form id="uploadForm" enctype="multipart/form-data">
+                                <div class="dropzone" id="dropzone">
+                                    <svg viewBox="0 0 24 24" width="40" height="40" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                    <p class="dropzone-text">Drag and drop file here, or click to browse</p>
+                                    <p class="dropzone-sub">Supports .csv, .json, .txt, .log (Max 25 MB)</p>
+                                    <input type="file" id="fileInput" name="file" accept=".csv,.json,.txt,.log,.tsv" class="file-input-hidden" />
+                                </div>
+                                <div id="selectedFileInfo" class="selected-file-info hidden">
+                                    <span id="selectedFileName"></span>
+                                    <button type="button" class="btn-clear" id="btnClearFile">&times;</button>
+                                </div>
+
+                                <div class="form-group mt-3">
+                                    <label for="datasetNameInput" class="form-label">Dataset Name (Optional):</label>
+                                    <input type="text" id="datasetNameInput" name="dataset_name" class="styled-input" placeholder="e.g. Sprint-42 Production CI Logs" />
+                                </div>
+
+                                <div class="thresholds-box mt-3">
+                                    <h4 class="text-sm font-semibold mb-2">Flaky Detection Thresholds:</h4>
+                                    <div class="form-grid-3">
+                                        <div class="form-group">
+                                            <label for="minExecsInput" class="form-label text-xs">Min Executions:</label>
+                                            <input type="number" id="minExecsInput" name="min_executions" value="3" min="2" max="20" class="styled-input text-xs" />
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="minFailRateInput" class="form-label text-xs">Min Failure Rate (%):</label>
+                                            <input type="number" id="minFailRateInput" name="min_failure_rate" value="5" min="1" max="50" class="styled-input text-xs" />
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="minTransitionsInput" class="form-label text-xs">Min Transitions:</label>
+                                            <input type="number" id="minTransitionsInput" name="min_transitions" value="1" min="1" max="10" class="styled-input text-xs" />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary w-100 mt-4" id="btnUploadSubmit">
+                                    <span>Ingest, Parse & Analyze</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Available Datasets List -->
+                    <div class="card">
+                        <div class="card-header flex-between">
+                            <div>
+                                <h3 class="card-title">Stored Datasets</h3>
+                                <p class="card-desc">Select active dataset for dashboard inspection</p>
+                            </div>
+                            <button class="btn btn-outline btn-sm" id="btnRefreshDatasetsList">Refresh</button>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="datasets-list" id="datasetsList">
+                                <div class="p-3 text-muted text-center">Loading datasets...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 8: REPORTS & EXPORT -->
+            <section class="view-panel" id="view-reports">
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Research Artifacts & Data Export</h2>
+                            <p class="card-desc">Download normalized data, detected flaky test registries, and empirical summaries</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="export-options-grid">
+                            <div class="export-card">
+                                <div class="export-icon">📄</div>
+                                <h4>Flaky Tests Registry (CSV)</h4>
+                                <p>Standardized table of all identified flaky tests with flakiness scores, pass/fail counts, and evidence.</p>
+                                <a id="btnExportCsv" class="btn btn-outline btn-sm" href="/api/export/flaky-tests" target="_blank" download>
+                                    Download CSV
+                                </a>
+                            </div>
+
+                            <div class="export-card">
+                                <div class="export-icon">📊</div>
+                                <h4>Analytical Summary (JSON)</h4>
+                                <p>Structured research findings including stability trajectories, root-cause distribution, and platform metrics.</p>
+                                <a id="btnExportJson" class="btn btn-outline btn-sm" href="/api/export/summary" target="_blank" download>
+                                    Download JSON
+                                </a>
+                            </div>
+
+                            <div class="export-card">
+                                <div class="export-icon">🖨️</div>
+                                <h4>Printable Academic Report (HTML)</h4>
+                                <p>Executive summary formatted for printing or PDF export with academic disclaimers and methodology details.</p>
+                                <a id="btnExportHtml" class="btn btn-primary btn-sm" href="/api/export/report-html" target="_blank">
+                                    Open Printable Report
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 9: ABOUT RESEARCH -->
+            <section class="view-panel" id="view-about">
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">About the Research Project</h2>
+                            <p class="card-desc">An Empirical Investigation of Non-Deterministic Test Failures and Their Impact on CI Pipeline Stability</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="about-grid">
+                            <div>
+                                <h3>Research Problem</h3>
+                                <p class="text-muted mb-3">
+                                    Non-deterministic (flaky) test failures intermittently pass and fail on identical source code revisions. They undermine trust in CI pipelines, inflate cloud compute costs through repeated rebuilds, and disguise legitimate code regressions.
+                                </p>
+
+                                <h3>Core Research Questions Addressed</h3>
+                                <ol class="styled-list mb-4">
+                                    <li>Which tests exhibit non-deterministic behavior under identical commits?</li>
+                                    <li>What is the empirical prevalence and transition frequency of flaky failures?</li>
+                                    <li>What are the dominant probable root causes (Concurrency, Network, Timing, etc.)?</li>
+                                    <li>Which CI workflows and repositories experience the highest flakiness burden?</li>
+                                    <li>How significantly do flaky tests degrade build success rates and inflate MTTR?</li>
+                                    <li>What evidence-based mitigation recommendations can be automatically synthesized?</li>
+                                </ol>
+
+                                <h3>Academic Integrity & Planned 30-Repository Study</h3>
+                                <p class="text-muted">
+                                    The proposed research methodology targets 30 active open-source GitHub Actions and GitLab CI repositories from 2023–2025. In accordance with strict academic guidelines, this prototype distinguishes between its synthetic benchmark pilot dataset and real user-supplied pipeline logs.
+                                </p>
+                            </div>
+
+                            <div class="methodology-flowchart-card">
+                                <h4 class="mb-3 text-cyan">Research Methodology Data Pipeline</h4>
+                                <div class="pipeline-flow-steps">
+                                    <div class="flow-step">
+                                        <span class="step-num">1</span>
+                                        <span class="step-text">CI Ingestion (GitHub Actions & GitLab CI logs)</span>
+                                    </div>
+                                    <div class="flow-arrow">&darr;</div>
+                                    <div class="flow-step">
+                                        <span class="step-num">2</span>
+                                        <span class="step-text">Log Parsing & Modular Pattern Extraction</span>
+                                    </div>
+                                    <div class="flow-arrow">&darr;</div>
+                                    <div class="flow-step">
+                                        <span class="step-num">3</span>
+                                        <span class="step-text">Data Preprocessing & Deduplication</span>
+                                    </div>
+                                    <div class="flow-arrow">&darr;</div>
+                                    <div class="flow-step">
+                                        <span class="step-num">4</span>
+                                        <span class="step-text">Sequence-Based Flaky Test Detection</span>
+                                    </div>
+                                    <div class="flow-arrow">&darr;</div>
+                                    <div class="flow-step">
+                                        <span class="step-num">5</span>
+                                        <span class="step-text">Rule-Based Root-Cause Classification</span>
+                                    </div>
+                                    <div class="flow-arrow">&darr;</div>
+                                    <div class="flow-step">
+                                        <span class="step-num">6</span>
+                                        <span class="step-text">CI Pipeline Stability & MTTR Impact Analysis</span>
+                                    </div>
+                                    <div class="flow-arrow">&darr;</div>
+                                    <div class="flow-step">
+                                        <span class="step-num">7</span>
+                                        <span class="step-text">Interactive DevOps Dashboard & Automated Reporting</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- TEST DRILL-DOWN MODAL -->
+    <div class="modal-overlay hidden" id="testDetailModal" role="dialog" aria-modal="true" aria-labelledby="modalTestTitle">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title" id="modalTestTitle">Test Execution History</h3>
+                    <div class="modal-subtitle" id="modalTestRepo">Repository &bull; Platform</div>
+                </div>
+                <button class="modal-close" id="btnModalClose" aria-label="Close dialog">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Test Meta Grid -->
+                <div class="modal-kpi-grid mb-3">
+                    <div class="modal-kpi-item">
+                        <span class="label">Total Runs</span>
+                        <span class="value" id="modalTotalRuns">0</span>
+                    </div>
+                    <div class="modal-kpi-item">
+                        <span class="label">Pass / Fail</span>
+                        <span class="value" id="modalPassFail">0 / 0</span>
+                    </div>
+                    <div class="modal-kpi-item">
+                        <span class="label">Transitions</span>
+                        <span class="value" id="modalTransitions">0</span>
+                    </div>
+                    <div class="modal-kpi-item">
+                        <span class="label">Flakiness Score</span>
+                        <span class="value font-bold" id="modalFlakinessScore">0.0</span>
+                    </div>
+                </div>
+
+                <!-- Cause and Evidence Box -->
+                <div class="modal-cause-box mb-3">
+                    <div class="flex-between mb-1">
+                        <span><strong>Probable Cause:</strong> <span id="modalRootCause" class="badge">Unknown</span></span>
+                        <span><strong>Confidence:</strong> <span id="modalConfidence" class="badge">Low</span></span>
+                    </div>
+                    <div>
+                        <strong>Extracted Evidence:</strong>
+                        <span id="modalEvidence" class="font-mono text-xs">No evidence</span>
+                    </div>
+                </div>
+
+                <!-- Chronological Sequence Bar -->
+                <div class="sequence-container mb-3">
+                    <div class="sequence-label mb-1">Chronological Execution Sequence:</div>
+                    <div class="sequence-bar" id="modalSequenceBar"></div>
+                </div>
+
+                <!-- Execution History Table -->
+                <h4 class="text-sm font-semibold mb-2">Chronological Executions:</h4>
+                <div class="table-responsive modal-table-scroll">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Run ID</th>
+                                <th>Status</th>
+                                <th>Timestamp</th>
+                                <th>Duration</th>
+                                <th>Error / Trace Snippet</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modalHistoryTbody">
+                            <tr><td colspan="5" class="text-center text-muted">Loading history...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btnModalCloseFooter">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/api.js"></script>
+    <script src="/static/charts.js"></script>
+    <script src="/static/app.js"></script>
+</body>
+</html>
